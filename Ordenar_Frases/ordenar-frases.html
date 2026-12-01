@@ -1,0 +1,1158 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Coloque as Frases em Ordem</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(180deg, #dcfce7 0%, #bbf7d0 100%);
+      color: #ffffff;
+    }
+
+    #app-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* HEADER / TITLE & PROGRESS BAR */
+    header {
+      height: 56px;
+      min-height: 56px;
+      background: #16a34a;
+      backdrop-filter: blur(8px);
+      border-bottom: 2px solid #14532d;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 0 16px;
+      z-index: 10;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+      position: relative;
+    }
+
+    .header-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+    }
+
+    h1 {
+      flex: 1;
+      min-width: 0;
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #ffffff;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.4);
+    }
+
+    .info-stats {
+      font-size: 0.95rem;
+      font-weight: bold;
+      color: #dcfce7;
+      white-space: nowrap;
+      margin-left: 12px;
+    }
+
+    /* CONTADOR DE QUESTÕES (extremidade esquerda da barra) */
+    .info-questao {
+      font-size: 0.95rem;
+      font-weight: bold;
+      color: #dcfce7;
+      white-space: nowrap;
+      margin-right: 28px; /* espaço para não grudar no título */
+    }
+
+    /* PROGRESS BAR TRACK */
+    .trilho-barra {
+      width: 100%;
+      height: 6px;
+      background-color: rgba(255, 255, 255, 0.3);
+      border-radius: 3px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+
+    .preenchimento-barra {
+      height: 100%;
+      background-color: #14532d;
+      width: 0%;
+      transition: width 0.4s ease-in-out;
+    }
+
+    /* OVERLAY BANNER OVER TITLE */
+    #banner-congratulations {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 56px;
+      background: linear-gradient(90deg, #15803d, #22c55e);
+      color: #ffffff;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      z-index: 100;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+      animation: slideDown 0.4s ease-out forwards;
+    }
+
+    @keyframes slideDown {
+      from { transform: translateY(-100%); }
+      to { transform: translateY(0); }
+    }
+
+    .banner-text {
+      font-size: 0.95rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .next-btn {
+      padding: 6px 16px;
+      background: #ffffff;
+      color: #15803d;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+      transition: transform 0.1s, background 0.2s;
+    }
+
+    .next-btn:hover {
+      background: #f0fdf4;
+      transform: scale(1.05);
+    }
+
+    /* ÁREA DA ATIVIDADE
+       Quando os cards (números ou figuras) passam do espaço disponível na tela,
+       a barra de rolagem vertical aparece sozinha. */
+    #play-area {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      height: calc(100% - 56px);
+      overflow-x: hidden;
+      overflow-y: auto;
+      background: #dcfce7;
+      touch-action: pan-y;
+    }
+
+    /* "Folha" onde os cards ficam. A altura é calculada pelo JavaScript. */
+    #canvas {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      touch-action: pan-y;
+    }
+
+    /* CARDS */
+    .card {
+      position: absolute;
+      background: #ffffff;
+      border: 2.5px solid #166534;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Georgia', 'Times New Roman', serif;
+      font-weight: bold;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+      cursor: grab;
+      touch-action: none;
+      transition: transform 0.1s ease, box-shadow 0.15s ease;
+      z-index: 5;
+      text-align: center;
+      padding: calc(8px * var(--escala, 1));
+    }
+
+    /* FIGURAS DE APOIO (opcionais, não combinam com nada)
+       TAMANHO: mude --tamanho-figura (largura e altura da figura, em pixels). */
+    .card.image-card {
+      --tamanho-figura: 300px;
+      width: calc(var(--tamanho-figura) * var(--escala, 1));
+      height: calc(var(--tamanho-figura) * var(--escala, 1));
+      background: #ffffff;
+    }
+
+    .card.image-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+    }
+
+    /* CARDS DE NÚMERO (posição fixa, no lado esquerdo) */
+    .card.number-card {
+      width: calc(84px * var(--escala, 1));
+      min-height: calc(70px * var(--escala, 1));
+      font-size: calc(clamp(1.5rem, 2.8vw, 2rem) * var(--escala, 1));
+      line-height: 1.25;
+      color: #000000;
+      background: #bbf7d0;
+      cursor: default;
+      touch-action: pan-y;
+      z-index: 4;
+    }
+
+    /* CARDS DE FRASE
+       TAMANHO DA FONTE: ajuste na linha "font-size" abaixo.
+         clamp(mínimo, proporcional à largura da tela, máximo)
+       LARGURA MÁXIMA do card de frase: "--largura-max-texto" (520px). O card cresce conforme o texto
+       até esse limite e nunca quebra uma palavra no meio. */
+    .card.text-card {
+      --largura-max-texto: 520px;     /* <<< aumente aqui para as linhas esticarem mais */
+      --cor-letra-marcada: #b00000;   /* vermelho escuro das letras marcadas com o clique */
+      width: -moz-max-content;
+      width: max-content;
+      min-width: -moz-min-content;
+      min-width: min-content;
+      max-width: calc(var(--largura-max-texto) * var(--escala, 1));
+      min-height: calc(70px * var(--escala, 1));
+      font-size: calc(clamp(1.5rem, 2.8vw, 2rem) * var(--escala, 1));
+      line-height: 1.25;
+      color: #000000;
+      padding: calc(12px * var(--escala, 1)) calc(16px * var(--escala, 1));
+      white-space: normal;
+      overflow-wrap: normal;
+      word-break: normal;
+      -webkit-hyphens: none;
+      hyphens: none;
+    }
+
+    .card.text-card .texto-card {
+      display: block;
+      min-width: calc(110px * var(--escala, 1));
+    }
+
+    /* Palavra inteira nunca é quebrada entre duas linhas */
+    .card.text-card .palavra {
+      white-space: nowrap;
+    }
+
+    /* Letra marcada com o clique */
+    .card.text-card .letra.marcada {
+      color: var(--cor-letra-marcada);
+    }
+
+    .card.dragging {
+      cursor: grabbing;
+      box-shadow: 0 12px 25px rgba(0, 0, 0, 0.4);
+      z-index: 50 !important;
+      transform: scale(1.04);
+    }
+
+    /* Frase grudada no número: número à esquerda, frase à direita */
+    .card.paired-left {
+      border-top-right-radius: 0;
+      border-bottom-right-radius: 0;
+      border-right-width: 1px;
+    }
+
+    .card.paired-right {
+      border-top-left-radius: 0;
+      border-bottom-left-radius: 0;
+      border-left-width: 1px;
+      cursor: default;
+    }
+
+    /* BOTÃO REDONDO DE SEPARAR (✕), no meio da emenda entre o número e a frase */
+    .unpair-btn {
+      position: absolute;
+      width: 26px;
+      height: 26px;
+      background: #ef4444;
+      color: #ffffff;
+      border: 2px solid #ffffff;
+      border-radius: 50%;
+      font-size: 14px;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 60;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+      transform: translate(-50%, -50%);
+      transition: transform 0.1s, background 0.2s;
+    }
+
+    .unpair-btn:hover {
+      background: #dc2626;
+      transform: translate(-50%, -50%) scale(1.15);
+    }
+
+    /* CHECK BUTTON */
+    #check-btn {
+      position: absolute;
+      bottom: 24px;
+      right: 24px;
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #16a34a, #15803d);
+      border: 3px solid #4ade80;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.4), 0 0 15px rgba(22, 163, 74, 0.5);
+      cursor: pointer;
+      z-index: 80;
+      transition: transform 0.15s ease, background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    #check-btn:hover {
+      transform: scale(1.08);
+      background: linear-gradient(135deg, #15803d, #166534);
+      box-shadow: 0 8px 25px rgba(0,0,0,0.5), 0 0 20px rgba(22, 163, 74, 0.8);
+    }
+
+    #check-btn:active {
+      transform: scale(0.95);
+    }
+
+    #check-btn svg {
+      width: 34px;
+      height: 34px;
+      fill: none;
+      stroke: #ffffff;
+      stroke-width: 3.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* OVERLAY DE ERRO (emoji triste) */
+    #overlay-erro {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.6);
+      z-index: 300;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .overlay-erro-painel {
+      background: #ffffff;
+      border: 4px solid #166534;
+      border-radius: 18px;
+      padding: 28px 24px;
+      max-width: 520px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+      text-align: center;
+      touch-action: auto;
+    }
+
+    /* Tamanho do emoji triste: mude a altura aqui */
+    .overlay-erro-painel img {
+      height: min(280px, 38vh);
+      width: auto;
+      max-width: 100%;
+      object-fit: contain;
+    }
+
+    .overlay-erro-emoji {
+      font-size: min(180px, 24vh);
+      line-height: 1;
+    }
+
+    .overlay-erro-painel p {
+      font-family: 'Georgia', 'Times New Roman', serif;
+      font-size: 1.5rem;
+      font-weight: bold;
+      color: #14532d;
+      line-height: 1.3;
+    }
+
+    #btn-entendi {
+      font-family: 'Georgia', 'Times New Roman', serif;
+      font-size: 1.4rem;
+      font-weight: bold;
+      color: #ffffff;
+      background: #16a34a;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 40px;
+      cursor: pointer;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.25);
+      touch-action: auto;
+    }
+
+    #btn-entendi:hover {
+      background: #15803d;
+    }
+  </style>
+</head>
+<body>
+  <div id="app-container">
+    <header>
+      <div class="header-top-row">
+        <div class="info-questao">Questão <span id="txt-questao-atual">1</span> / <span id="txt-total-questoes">1</span></div>
+        <h1 id="header-title">Coloque as Frases em Ordem</h1>
+        <div class="info-stats">PONTOS: <span id="txt-pontos">0</span> / <span id="txt-max-pontos">0</span></div>
+      </div>
+      <div class="trilho-barra">
+        <div id="barra-preenchimento" class="preenchimento-barra"></div>
+      </div>
+    </header>
+
+    <div id="banner-congratulations">
+      <div class="banner-text">
+        <span id="banner-msg">🎉 Parabéns! Questão concluída com sucesso!</span>
+      </div>
+      <button class="next-btn" id="btn-next-question">Próximo</button>
+    </div>
+
+    <main id="play-area">
+      <div id="canvas"></div>
+    </main>
+
+    <button id="check-btn" title="Verificar a ordem">
+      <svg viewBox="0 0 24 24">
+        <polyline points="20 6 9 17 4 12"></polyline>
+      </svg>
+    </button>
+  </div>
+
+  <!-- OVERLAY: ALGO AINDA ESTÁ ERRADO -->
+  <div id="overlay-erro" role="dialog" aria-modal="true" aria-labelledby="msg-erro">
+    <div class="overlay-erro-painel">
+      <img id="img-triste" alt="Emoji triste">
+      <p id="msg-erro">Algo ainda está errado. Leia as frases com atenção e corrija a ordem.</p>
+      <button id="btn-entendi">Entendi</button>
+    </div>
+  </div>
+
+  <script>
+    // ----------------------------------------------------
+    // CONFIGURAÇÕES
+    // ----------------------------------------------------
+    // Pasta onde ficam as figuras de apoio (quando só o nome do arquivo é escrito):
+    const PASTA_PADRAO_IMAGENS = "../Atividades_com_imagens/";
+
+    // Imagem do emoji triste, mostrada quando a ordem ainda tem algo errado:
+    const IMAGEM_TRISTE = "./sad.png";
+
+    // Como indicar figuras que estão em OUTRA pasta (todas opcionais):
+    //
+    // 1) Para a questão inteira, acrescente "pastaImagens" na questão:
+    //      { titulo: "...", pastaImagens: "../Outra_Pasta/", figuras: ["cobra.png"], frases: [...] }
+    //
+    // 2) Para UMA figura específica, escreva o caminho completo no lugar do nome.
+    //    Vale qualquer caminho que comece com  ./   ../   /   http://   https://   data:
+    //      figuras: ["./foto001.jpg", "../Outra_Pasta/cobra.png"]
+    //
+    // 3) Um nome com subpasta (ex.: "animais/cobra.png") é buscado dentro da pasta
+    //    da questão (ou da pasta padrão, se a questão não tiver "pastaImagens").
+    // ----------------------------------------------------
+
+    // ----------------------------------------------------
+    // BANCO DE QUESTÕES
+    //
+    // Cada questão tem:
+    //   titulo:  o título que aparece no topo
+    //   frases:  as frases NA ORDEM CERTA. A posição na lista é o número da frase:
+    //            a primeira é a 1, a segunda é a 2, e assim por diante.
+    //            Os números (1, 2, 3...) aparecem no lado esquerdo da tela, e as frases
+    //            aparecem embaralhadas para o aluno colocar cada uma no seu número.
+    //   figuras: (opcional) figuras de apoio, que aparecem empilhadas do lado direito
+    //            na ordem em que forem escritas aqui. Podem ser movidas pelo aluno,
+    //            mas não combinam com nada.
+    //   pastaImagens: (opcional) pasta das figuras desta questão
+    //
+    // Para uma questão nova, copie um bloco { ... } inteiro, cole abaixo (com vírgula
+    // entre os blocos) e troque os textos.
+    // ----------------------------------------------------
+    const questoes = [
+      {
+        titulo: "Coloque as frases em ordem para contar a história.",
+        frases: [
+          "Melissa acordou cedo.",
+          "Ela tomou café da manhã.",
+          "Depois, foi para a escola.",
+          "À tarde, voltou para casa."
+        ]
+      },
+      {
+        titulo: "Coloque as frases em ordem. Use a figura como ajuda.",
+        figuras: ["./foto001.jpg"],
+        frases: [
+          "Melissa pegou o celular.",
+          "Ela ligou para sua amiga.",
+          "As duas conversaram por muito tempo.",
+          "Por fim, Melissa se despediu da amiga."
+        ]
+      },
+      {
+        titulo: "Coloque as frases em ordem. Veja as figuras de apoio.",
+        figuras: ["./foto002.jpg", "./foto003.jpg"],
+        frases: [
+          "Bernardo chegou ao campo de futebol.",
+          "Ele jogou bola com os amigos.",
+          "Depois do jogo, Bernardo ficou com sede.",
+          "Ele bebeu um copo de água gelada.",
+          "Cansado, voltou para casa."
+        ]
+      },
+      {
+        titulo: "Coloque as frases em ordem para completar a receita.",
+        frases: [
+          "Misture os ovos, o açúcar e a farinha.",
+          "Coloque a massa na forma.",
+          "Leve a forma ao forno por quarenta minutos.",
+          "Espere o bolo esfriar.",
+          "Corte o bolo em pedaços.",
+          "Agora é só comer e aproveitar!"
+        ]
+      }
+    ];
+
+
+    // ----------------------------------------------------
+    // VARIÁVEIS DE ESTADO
+    // ----------------------------------------------------
+    let indiceAtual = 0;
+    let pontuacaoAcumulada = 0;
+    // Pontuação máxima = 1 ponto por frase, somando as frases de todas as questões
+    let maxPontosPossiveis = questoes.reduce((soma, q) => soma + (q.frases || []).length, 0);
+    let paresEsperados = 0; // número de frases da questão atual
+
+    // Estado da questão atual
+    let numCards = [];        // cards de número (fixos)
+    let fraseCards = [];      // cards de frase (embaralhados)
+    let figuraCards = [];     // cards de figura de apoio (opcionais)
+    let pairs = [];           // { id, numCard, txtCard, btnEl }
+    let pairIdCounter = 1;
+    let highestZIndex = 10;
+    let checkedPairsTracker = new Set(); // pares já pontuados ou já errados: garante 1 ponto único e sem pontuar de novo
+
+    let isDragging = false;
+    let draggedEntity = null;
+    let jaInteragiu = false;  // true depois que o aluno mexe em algum card da questão atual
+    let ponteiroAtual = { x: 0, y: 0 };
+    let autoScrollAtivo = false;
+
+    // Elementos DOM
+    const playArea = document.getElementById('play-area');
+    const canvas = document.getElementById('canvas');
+    const checkBtn = document.getElementById('check-btn');
+    const banner = document.getElementById('banner-congratulations');
+    const nextQuestionBtn = document.getElementById('btn-next-question');
+    const headerTitle = document.getElementById('header-title');
+    const txtPontos = document.getElementById('txt-pontos');
+    const txtMaxPontos = document.getElementById('txt-max-pontos');
+    const txtQuestaoAtual = document.getElementById('txt-questao-atual');
+    const txtTotalQuestoes = document.getElementById('txt-total-questoes');
+    const barraPreenchimento = document.getElementById('barra-preenchimento');
+    const bannerMsg = document.getElementById('banner-msg');
+    const overlayErro = document.getElementById('overlay-erro');
+    const imgTriste = document.getElementById('img-triste');
+    const btnEntendi = document.getElementById('btn-entendi');
+
+    // Recuperar progresso da URL ou LocalStorage ao carregar
+    window.onload = function() {
+      const urlParams = new URLSearchParams(window.location.search);
+      const qParam = urlParams.get('q');
+      const pParam = urlParams.get('p');
+
+      if (qParam !== null && !isNaN(qParam)) {
+        // O painel do professor conta as questões a partir de 1 (q=2 -> segunda questão),
+        // enquanto a lista "questoes" começa em 0. Por isso subtraímos 1 aqui.
+        indiceAtual = Math.max(0, Math.min(questoes.length - 1, parseInt(qParam, 10) - 1));
+      }
+      if (pParam !== null && !isNaN(pParam)) {
+        pontuacaoAcumulada = parseInt(pParam, 10);
+      } else {
+        pontuacaoAcumulada = parseInt(localStorage.getItem('pontosAluno') || '0', 10);
+      }
+
+      txtMaxPontos.textContent = maxPontosPossiveis;
+      atualizarInterfaceGeral();
+      carregarQuestao(indiceAtual);
+    };
+
+    function atualizarInterfaceGeral() {
+      txtPontos.textContent = pontuacaoAcumulada;
+      txtQuestaoAtual.textContent = indiceAtual + 1;
+      txtTotalQuestoes.textContent = questoes.length;
+      localStorage.setItem('pontosAluno', pontuacaoAcumulada);
+      const perc = ((indiceAtual) / questoes.length) * 100;
+      barraPreenchimento.style.width = `${perc}%`;
+    }
+
+    function chaveDaOrdem(indiceQuestao, ordem) {
+      return `ordem_${indiceQuestao}_${ordem}`;
+    }
+
+    function carregarQuestao(index) {
+      canvas.querySelectorAll('.card, .unpair-btn').forEach(el => el.remove());
+      numCards = [];
+      fraseCards = [];
+      figuraCards = [];
+      pairs = [];
+      pairIdCounter = 1;
+      checkedPairsTracker.clear();
+      jaInteragiu = false;
+      banner.style.display = 'none';
+      overlayErro.style.display = 'none';
+      playArea.scrollTop = 0;
+
+      const q = questoes[index];
+      const frases = q.frases || [];
+      paresEsperados = frases.length;
+      headerTitle.textContent = q.titulo;
+
+      // Cards de número, em ordem crescente (posição fixa)
+      frases.forEach((_, i) => {
+        numCards.push(criarCardNumero(i + 1, chaveDaOrdem(index, i + 1)));
+      });
+
+      // Cards de frase, embaralhados (evita que o sorteio saia já na ordem certa)
+      const itens = frases.map((texto, i) => ({ texto: texto, ordem: i + 1 }));
+      let embaralhados = shuffleArray(itens);
+      for (let t = 0; t < 10 && itens.length > 1 && embaralhados.every((it, i) => it.ordem === i + 1); t++) {
+        embaralhados = shuffleArray(itens);
+      }
+      embaralhados.forEach(item => {
+        fraseCards.push(criarCardFrase(item.texto, chaveDaOrdem(index, item.ordem)));
+      });
+
+      // Figuras de apoio (opcionais), na ordem em que foram escritas
+      (q.figuras || []).forEach(nome => {
+        figuraCards.push(criarCardFigura(nome, q.pastaImagens));
+      });
+
+      organizarLayout();
+    }
+
+    function shuffleArray(array) {
+      const arr = [...array];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    // ----------------------------------------------------
+    // DISTRIBUIÇÃO DOS CARDS
+    //   Esquerda: números fixos, com 3 linhas de distância entre um e outro
+    //   Meio:     espaço onde as frases grudam do lado direito dos números,
+    //             e, mais à direita desse espaço, as frases embaralhadas
+    //   Direita:  figuras de apoio (se houver), empilhadas na ordem escrita
+    // Se faltar largura, os cards diminuem de tamanho. Se faltar altura, aparece a barra de rolagem.
+    // ----------------------------------------------------
+    const MARGEM = 14;            // distância entre os cards e a borda
+    const ESPACO_COLUNAS = 30;    // distância entre as colunas
+    const ESPACO_VERTICAL = 22;   // distância entre cards empilhados
+    const LINHAS_ENTRE_NUMEROS = 3;
+    const PASSOS_DE_ESCALA = 13;  // 1.00, 0.95, ... até 0.35
+
+    function escalaAtual() {
+      return parseFloat(playArea.style.getPropertyValue('--escala')) || 1;
+    }
+
+    function organizarLayout() {
+      aplicarLayout(playArea.clientWidth);
+      // A barra de rolagem, quando aparece, tira um pouco de largura: refaz uma vez com a largura real
+      if (playArea.clientWidth !== canvas.__larguraUsada) {
+        aplicarLayout(playArea.clientWidth);
+      }
+    }
+
+    function aplicarLayout(W) {
+      canvas.__larguraUsada = W;
+      const H = playArea.clientHeight;
+      const temFiguras = figuraCards.length > 0;
+      const todosOsCards = [...numCards, ...fraseCards, ...figuraCards];
+
+      // 1) Escolhe o maior tamanho em que tudo cabe na LARGURA
+      let wFrase = 0, wNum = 0, wFig = 0;
+      for (let passo = 0; passo <= PASSOS_DE_ESCALA; passo++) {
+        const escala = 1 - passo * 0.05;
+        playArea.style.setProperty('--escala', escala.toFixed(2));
+        todosOsCards.forEach(c => { c.style.left = '0px'; c.style.top = '0px'; });
+
+        wNum = numCards.length ? numCards[0].offsetWidth : 0;
+        wFrase = fraseCards.reduce((m, c) => Math.max(m, c.offsetWidth), 0);
+        wFig = temFiguras ? figuraCards[0].offsetWidth : 0;
+
+        const larguraNecessaria = MARGEM + wNum + wFrase + ESPACO_COLUNAS + wFrase +
+                                  (temFiguras ? ESPACO_COLUNAS + wFig : 0) + MARGEM;
+        if (larguraNecessaria <= W) break;
+      }
+      const escala = escalaAtual();
+
+      // 2) Números: coluna fixa à esquerda, com 3 linhas de distância entre um e outro
+      const alturaNumero = numCards.reduce((m, c) => Math.max(m, c.offsetHeight), 0);
+      const alturaLinha = numCards.length
+        ? parseFloat(getComputedStyle(numCards[0]).fontSize) * 1.25
+        : 0;
+      const distanciaEntreNumeros = LINHAS_ENTRE_NUMEROS * alturaLinha;
+
+      numCards.forEach((c, i) => {
+        c.style.left = `${MARGEM}px`;
+        c.style.top = `${Math.round(MARGEM + i * (alturaNumero + distanciaEntreNumeros))}px`;
+      });
+      const fundoNumeros = numCards.length
+        ? MARGEM + (numCards.length - 1) * (alturaNumero + distanciaEntreNumeros) + alturaNumero + distanciaEntreNumeros
+        : 0;
+
+      // 3) Frases embaralhadas: coluna à direita do espaço onde elas vão grudar nos números
+      const xFrases = MARGEM + wNum + wFrase + ESPACO_COLUNAS;
+      let y = MARGEM;
+      fraseCards.forEach(c => {
+        const folga = Math.max(0, wFrase - c.offsetWidth);
+        c.style.left = `${Math.round(xFrases + Math.random() * folga)}px`;
+        c.style.top = `${Math.round(y)}px`;
+        y += c.offsetHeight + ESPACO_VERTICAL * escala;
+      });
+      const fundoFrases = fraseCards.length ? y - ESPACO_VERTICAL * escala : 0;
+
+      // 4) Figuras de apoio: coluna à direita, empilhadas na ordem escrita
+      let yFig = MARGEM;
+      figuraCards.forEach(c => {
+        c.style.left = `${Math.round(W - MARGEM - c.offsetWidth)}px`;
+        c.style.top = `${Math.round(yFig)}px`;
+        yFig += c.offsetHeight + ESPACO_VERTICAL * escala;
+      });
+      const fundoFiguras = temFiguras ? yFig - ESPACO_VERTICAL * escala : 0;
+
+      // 5) Altura da folha: se passar da tela, a barra de rolagem aparece sozinha
+      const fundoConteudo = Math.max(fundoNumeros, fundoFrases, fundoFiguras);
+      const colunaDireitaFundo = temFiguras ? fundoFiguras : fundoFrases;
+      // O botão ✓ fica no canto inferior direito: dá espaço extra para nada ficar escondido atrás dele
+      const extraBotao = colunaDireitaFundo > H - 100 ? 90 : 0;
+      canvas.style.height = `${Math.round(Math.max(H, fundoConteudo + MARGEM + extraBotao))}px`;
+    }
+
+    // Monta o caminho final de uma imagem (ver explicação no topo do script)
+    function resolverCaminhoImagem(nome, pastaDaQuestao) {
+      const caminho = String(nome).trim();
+      // Caminho completo / absoluto / URL: usa exatamente como foi escrito
+      if (/^(\.{1,2}\/|\/|https?:|data:)/i.test(caminho)) return caminho;
+      // Nome simples (ou com subpasta): usa a pasta da questão ou a pasta padrão
+      let pasta = pastaDaQuestao || PASTA_PADRAO_IMAGENS;
+      if (!pasta.endsWith('/')) pasta += '/';
+      return pasta + caminho;
+    }
+
+    function novoCard(classes, chave) {
+      const card = document.createElement('div');
+      card.className = 'card ' + classes;
+      card.dataset.matchKey = chave;
+      card.style.left = '0px';
+      card.style.top = '0px';
+      card.style.zIndex = highestZIndex++;
+      canvas.appendChild(card);
+      return card;
+    }
+
+    function criarCardNumero(numero, chave) {
+      const card = novoCard('number-card', chave);
+      card.dataset.cardType = 'number';
+      card.textContent = numero;
+      return card;
+    }
+
+    function criarCardFrase(texto, chave) {
+      const card = novoCard('text-card', chave);
+      card.dataset.cardType = 'text';
+      construirTextoMarcavel(card, texto);
+      card.addEventListener('pointerdown', onPointerDown);
+      return card;
+    }
+
+    function criarCardFigura(nome, pasta) {
+      const card = novoCard('image-card', 'figura');
+      card.dataset.cardType = 'image';
+      const img = document.createElement('img');
+      img.src = resolverCaminhoImagem(nome, pasta);
+      img.alt = "Figura de apoio";
+      img.onerror = () => console.warn('Imagem não encontrada:', img.getAttribute('src'));
+      card.appendChild(img);
+      card.addEventListener('pointerdown', onPointerDown);
+      return card;
+    }
+
+    // TEXTO COM LETRAS MARCÁVEIS
+    // Cada letra vira um <span>; cada palavra fica num <span> que impede quebra no meio dela.
+    function construirTextoMarcavel(card, texto) {
+      const caixa = document.createElement('span');
+      caixa.className = 'texto-card';
+
+      String(texto).normalize('NFC').split(/(\s+)/).forEach(parte => {
+        if (parte === '') return;
+        if (/^\s+$/.test(parte)) {
+          caixa.appendChild(document.createTextNode(' '));
+          return;
+        }
+        const palavra = document.createElement('span');
+        palavra.className = 'palavra';
+        Array.from(parte).forEach(caractere => {
+          const letra = document.createElement('span');
+          letra.className = 'letra';
+          letra.textContent = caractere;
+          palavra.appendChild(letra);
+        });
+        caixa.appendChild(palavra);
+      });
+
+      card.appendChild(caixa);
+    }
+
+    // Clique numa letra: alterna entre preta e vermelho escuro.
+    // Clique na área branca do card: todas as letras do card voltam a ser pretas.
+    function tratarToqueNoTexto(card, alvo) {
+      const letra = (alvo && alvo.closest) ? alvo.closest('.letra') : null;
+      if (letra && card.contains(letra)) {
+        letra.classList.toggle('marcada');
+      } else {
+        card.querySelectorAll('.letra.marcada').forEach(l => l.classList.remove('marcada'));
+      }
+    }
+
+    // Guarda onde o toque começou, para diferenciar "clique" de "arrastar"
+    let toqueInicial = null;
+
+    // ----------------------------------------------------
+    // ARRASTAR E SOLTAR (POINTER EVENTS)
+    // ----------------------------------------------------
+    function onPointerDown(e) {
+      e.preventDefault();
+      toqueInicial = { alvo: e.target, x: e.clientX, y: e.clientY };
+      jaInteragiu = true;
+      const card = e.currentTarget;
+      card.setPointerCapture(e.pointerId);
+
+      ponteiroAtual = { x: e.clientX, y: e.clientY };
+
+      if (getPairByCard(card)) {
+        // Frase já grudada no número: não se move (só o botão ✕ separa). Aceita só o clique nas letras.
+        draggedEntity = { type: 'fixo', card: card };
+      } else {
+        highestZIndex += 2;
+        card.style.zIndex = highestZIndex;
+        draggedEntity = {
+          type: 'card',
+          card: card,
+          startPointerX: e.clientX,
+          startPointerY: e.clientY,
+          startScroll: playArea.scrollTop,
+          startX: parseFloat(card.style.left),
+          startY: parseFloat(card.style.top)
+        };
+        card.classList.add('dragging');
+        iniciarAutoScroll();
+      }
+
+      isDragging = true;
+      card.addEventListener('pointermove', onPointerMove);
+      card.addEventListener('pointerup', onPointerUp);
+      card.addEventListener('pointercancel', onPointerUp);
+    }
+
+    function onPointerMove(e) {
+      if (!isDragging || !draggedEntity) return;
+      ponteiroAtual = { x: e.clientX, y: e.clientY };
+      atualizarArrasto();
+    }
+
+    // Posição do card = onde ele começou + quanto o ponteiro andou + quanto a tela rolou
+    function atualizarArrasto() {
+      if (!isDragging || !draggedEntity || draggedEntity.type !== 'card') return;
+      const d = draggedEntity;
+      const card = d.card;
+      const dx = ponteiroAtual.x - d.startPointerX;
+      const dy = (ponteiroAtual.y - d.startPointerY) + (playArea.scrollTop - d.startScroll);
+      const novoX = Math.max(0, Math.min(canvas.clientWidth - card.offsetWidth, d.startX + dx));
+      const novoY = Math.max(0, Math.min(canvas.clientHeight - card.offsetHeight, d.startY + dy));
+      card.style.left = `${novoX}px`;
+      card.style.top = `${novoY}px`;
+    }
+
+    // Rolagem automática: segurando um card perto da borda de cima ou de baixo, a tela rola
+    function iniciarAutoScroll() {
+      if (autoScrollAtivo) return;
+      autoScrollAtivo = true;
+      requestAnimationFrame(passoAutoScroll);
+    }
+
+    function passoAutoScroll() {
+      if (!isDragging || !draggedEntity || draggedEntity.type !== 'card') {
+        autoScrollAtivo = false;
+        return;
+      }
+      const r = playArea.getBoundingClientRect();
+      const BORDA = 70, VELOCIDADE_MAX = 18;
+      let v = 0;
+      if (ponteiroAtual.y < r.top + BORDA) {
+        v = -VELOCIDADE_MAX * Math.min(1, (r.top + BORDA - ponteiroAtual.y) / BORDA);
+      } else if (ponteiroAtual.y > r.bottom - BORDA) {
+        v = VELOCIDADE_MAX * Math.min(1, (ponteiroAtual.y - (r.bottom - BORDA)) / BORDA);
+      }
+      if (v !== 0) {
+        playArea.scrollTop += Math.sign(v) * Math.max(1, Math.round(Math.abs(v)));
+        atualizarArrasto();
+      }
+      requestAnimationFrame(passoAutoScroll);
+    }
+
+    playArea.addEventListener('scroll', () => { if (isDragging) atualizarArrasto(); });
+
+    function onPointerUp(e) {
+      if (!isDragging || !draggedEntity) return;
+      const card = e.currentTarget;
+      card.releasePointerCapture(e.pointerId);
+
+      card.removeEventListener('pointermove', onPointerMove);
+      card.removeEventListener('pointerup', onPointerUp);
+      card.removeEventListener('pointercancel', onPointerUp);
+
+      // Foi um clique (quase sem mover) em um card de frase? Então marca/desmarca letras
+      const foiClique = e.type === 'pointerup' && toqueInicial &&
+                        Math.hypot(e.clientX - toqueInicial.x, e.clientY - toqueInicial.y) < 8;
+      const alvoDoClique = toqueInicial ? toqueInicial.alvo : null;
+      toqueInicial = null;
+      const cliqueNaFrase = foiClique && card.classList.contains('text-card');
+
+      if (draggedEntity.type === 'card') {
+        card.classList.remove('dragging');
+        // Só frases grudam nos números; um clique parado não gruda nada; figuras não grudam em nada
+        if (!cliqueNaFrase && card.classList.contains('text-card')) tentarGrudar(card);
+      }
+
+      isDragging = false;
+      draggedEntity = null;
+
+      if (cliqueNaFrase) tratarToqueNoTexto(card, alvoDoClique);
+    }
+
+    // ----------------------------------------------------
+    // ENCAIXE AUTOMÁTICO (GRUDE) DA FRASE NO NÚMERO MAIS PRÓXIMO QUE ESTEJA LIVRE
+    // ----------------------------------------------------
+    function tentarGrudar(fraseCard) {
+      if (getPairByCard(fraseCard)) return;
+
+      const escala = escalaAtual();
+      const LIMITE = 150 * escala;
+      const fx = parseFloat(fraseCard.style.left);
+      const fy = parseFloat(fraseCard.style.top);
+
+      let melhor = null;
+      let menorDistancia = Infinity;
+
+      numCards.forEach(num => {
+        if (getPairByNumber(num)) return; // número já tem frase
+        // Ponto de encaixe: canto superior direito do número
+        const nx = parseFloat(num.style.left) + num.offsetWidth;
+        const ny = parseFloat(num.style.top);
+        const distancia = Math.hypot(fx - nx, fy - ny);
+        if (distancia < menorDistancia) {
+          menorDistancia = distancia;
+          melhor = num;
+        }
+      });
+
+      if (melhor && menorDistancia < LIMITE) {
+        pairCards(melhor, fraseCard);
+      }
+    }
+
+    function pairCards(numCard, txtCard) {
+      numCard.classList.add('paired-left');
+      txtCard.classList.add('paired-right');
+
+      const btn = document.createElement('button');
+      btn.className = 'unpair-btn';
+      btn.innerHTML = '✕';
+      btn.title = 'Separar';
+
+      const pairObj = {
+        id: pairIdCounter++,
+        numCard: numCard,
+        txtCard: txtCard,
+        btnEl: btn
+      };
+
+      btn.addEventListener('click', () => unpairCards(pairObj));
+      canvas.appendChild(btn);
+      pairs.push(pairObj);
+
+      posicionarPar(pairObj);
+    }
+
+    // A frase fica colada no lado direito do número, alinhada pelo topo.
+    // O botão ✕ fica na emenda entre os dois, no meio da altura do número.
+    function posicionarPar(pair) {
+      const numX = parseFloat(pair.numCard.style.left);
+      const numY = parseFloat(pair.numCard.style.top);
+      pair.txtCard.style.left = `${numX + pair.numCard.offsetWidth}px`;
+      pair.txtCard.style.top = `${numY}px`;
+      pair.txtCard.style.zIndex = highestZIndex++;
+
+      pair.btnEl.style.left = `${numX + pair.numCard.offsetWidth}px`;
+      pair.btnEl.style.top = `${numY + pair.numCard.offsetHeight / 2}px`;
+      pair.btnEl.style.zIndex = highestZIndex++;
+    }
+
+    function unpairCards(pair) {
+      pair.numCard.classList.remove('paired-left');
+      pair.txtCard.classList.remove('paired-right');
+      if (pair.btnEl) pair.btnEl.remove();
+
+      // Afasta a frase um pouco para a direita, para ficar claro que foi separada
+      const folga = 30 * escalaAtual();
+      const x = parseFloat(pair.txtCard.style.left);
+      const maxX = canvas.clientWidth - pair.txtCard.offsetWidth;
+      pair.txtCard.style.left = `${Math.max(0, Math.min(maxX, x + folga))}px`;
+
+      pairs = pairs.filter(p => p.id !== pair.id);
+    }
+
+    function getPairByCard(card) {
+      return pairs.find(p => p.numCard === card || p.txtCard === card);
+    }
+
+    function getPairByNumber(numCard) {
+      return pairs.find(p => p.numCard === numCard);
+    }
+
+    // ----------------------------------------------------
+    // BOTÃO DE VERIFICAÇÃO E REGRAS DE PONTUAÇÃO
+    //  - Nada fica verde ou vermelho e nada é separado sozinho.
+    //  - Tudo certo  -> aparece o aviso para continuar.
+    //  - Algo errado (ou frase ainda sem número) -> aparece o emoji triste.
+    //  - Pontuação: 1 ponto por frase no número certo, uma única vez. Frases que já foram
+    //    conferidas no número errado não dão mais pontos.
+    // ----------------------------------------------------
+    checkBtn.addEventListener('click', () => {
+      banner.style.display = 'none';
+      let correctPairsInThisCheck = 0;
+
+      [...pairs].forEach(pair => {
+        const keyNumero = pair.numCard.dataset.matchKey;
+        const keyFrase = pair.txtCard.dataset.matchKey;
+
+        if (keyNumero === keyFrase) {
+          correctPairsInThisCheck++;
+          // Se nunca foi verificado antes, soma ponto (uma única vez)
+          if (!checkedPairsTracker.has(keyNumero)) {
+            checkedPairsTracker.add(keyNumero);
+            pontuacaoAcumulada += 1;
+          }
+        } else {
+          // Combinação errada: não dá mais pontos para essa frase nem para esse número
+          checkedPairsTracker.add(keyNumero);
+          checkedPairsTracker.add(keyFrase);
+        }
+      });
+
+      atualizarInterfaceGeral();
+
+      if (paresEsperados > 0 && correctPairsInThisCheck === paresEsperados) {
+        if (indiceAtual === questoes.length - 1) {
+          bannerMsg.textContent = "🏆 Parabéns! Você concluiu todas as atividades com sucesso!";
+          nextQuestionBtn.textContent = "Terminar";
+        } else {
+          bannerMsg.textContent = "🎉 Parabéns! Você colocou todas as frases em ordem!";
+          nextQuestionBtn.textContent = "Próximo";
+        }
+        banner.style.display = 'flex';
+      } else {
+        mostrarOverlayErro();
+      }
+    });
+
+    // OVERLAY DO EMOJI TRISTE
+    // Carrega o emoji triste logo no início; se o arquivo sad.png não existir, usa um emoji de texto
+    imgTriste.onerror = () => {
+      const emoji = document.createElement('div');
+      emoji.className = 'overlay-erro-emoji';
+      emoji.textContent = '😢';
+      imgTriste.replaceWith(emoji);
+    };
+    imgTriste.src = IMAGEM_TRISTE;
+
+    function mostrarOverlayErro() {
+      overlayErro.style.display = 'flex';
+      btnEntendi.focus();
+    }
+
+    btnEntendi.addEventListener('click', () => {
+      overlayErro.style.display = 'none';
+    });
+
+    // BOTÃO DO BANNER (PRÓXIMO / TERMINAR)
+    nextQuestionBtn.addEventListener('click', () => {
+      if (indiceAtual < questoes.length - 1) {
+        indiceAtual++;
+        atualizarInterfaceGeral();
+        carregarQuestao(indiceAtual);
+      } else {
+        // Última questão -> Redirecionar para o repositório solicitado
+        window.location.href = 'end.html';
+      }
+    });
+
+    // Ajustes de redimensionamento de tela
+    let timerResize = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(timerResize);
+      timerResize = setTimeout(ajustarAposRedimensionar, 150);
+    });
+
+    function ajustarAposRedimensionar() {
+      // Se o aluno ainda não mexeu em nada, redistribui tudo para a nova tela
+      if (!jaInteragiu && (numCards.length || fraseCards.length)) {
+        organizarLayout();
+        return;
+      }
+      // Depois que o aluno começou, só mantém os cards soltos dentro da área
+      const W = canvas.clientWidth;
+      const H = canvas.clientHeight;
+      [...fraseCards, ...figuraCards].forEach(card => {
+        if (getPairByCard(card)) return;
+        const x = parseFloat(card.style.left);
+        const y = parseFloat(card.style.top);
+        if (x + card.offsetWidth > W) card.style.left = `${Math.max(0, W - card.offsetWidth)}px`;
+        if (y + card.offsetHeight > H) card.style.top = `${Math.max(0, H - card.offsetHeight)}px`;
+      });
+    }
+  </script>
+</body>
+</html>
